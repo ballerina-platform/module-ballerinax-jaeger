@@ -358,7 +358,11 @@ function testHttpCachingClientSpanTags() returns error? {
     test:assertTrue(containsTag("src.object.name", httpCachingClientSpanTagKeys));
     test:assertEquals(httpCachingClientSpanTags["src.object.name"], "ballerina/http/HttpCachingClient");
     test:assertTrue(containsTag("src.position", httpCachingClientSpanTagKeys));
-    test:assertEquals(httpCachingClientSpanTags["src.position"], "http_client_endpoint.bal:99:41");
+    // Only check the file: the line number belongs to ballerina/http and shifts across its patch releases.
+    string? httpCachingClientSrcPosition = httpCachingClientSpanTags["src.position"];
+    test:assertTrue(httpCachingClientSrcPosition is string
+            && httpCachingClientSrcPosition.startsWith("http_client_endpoint.bal:"),
+            string `unexpected src.position: ${httpCachingClientSrcPosition.toString()}`);
 }
 
 @test:Config
