@@ -358,7 +358,8 @@ function testHttpCachingClientSpanTags() returns error? {
     test:assertTrue(containsTag("src.object.name", httpCachingClientSpanTagKeys));
     test:assertEquals(httpCachingClientSpanTags["src.object.name"], "ballerina/http/HttpCachingClient");
     test:assertTrue(containsTag("src.position", httpCachingClientSpanTagKeys));
-    test:assertEquals(httpCachingClientSpanTags["src.position"], "http_client_endpoint.bal:99:41");
+    assertHttpModuleSrcPosition(httpCachingClientSpanTags["src.position"],
+            re `http_client_endpoint\.bal:\d+:\d+`);
 }
 
 @test:Config
@@ -394,11 +395,19 @@ function testHttpClientSpanTags() returns error? {
     test:assertTrue(containsTag("src.object.name", httpClientSpanTagKeys));
     test:assertEquals(httpClientSpanTags["src.object.name"], "ballerina/http/HttpClient");
     test:assertTrue(containsTag("src.position", httpClientSpanTagKeys));
-    test:assertEquals(httpClientSpanTags["src.position"], "caching_http_caching_client.bal:372:16");
+    assertHttpModuleSrcPosition(httpClientSpanTags["src.position"],
+            re `caching_http_caching_client\.bal:\d+:\d+`);
 }
 
 function isContain(string[] array, string id) returns boolean {
     return array.indexOf(id) != ();
+}
+
+// Positions inside ballerina/http shift across its patch releases, so check the file and the
+// <line>:<column> format without pinning exact values.
+function assertHttpModuleSrcPosition(string? position, string:RegExp expectedPattern) {
+    test:assertTrue(position is string && expectedPattern.isFullMatch(position),
+            string `unexpected src.position: ${position.toString()}`);
 }
 
 function containsTag(string tagKey, string[] traceTagKeys) returns boolean {
