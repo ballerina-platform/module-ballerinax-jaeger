@@ -17,7 +17,7 @@
 [package]
 org = "ballerinax"
 name = "jaeger"
-version = "1.2.0"
+version = "1.2.1"
 keywords = ["Type/Driver", "Area/Developer Tools", "Vendor/Jaeger", "Observability", "tracing"]
 distribution = "2201.14.0"
 
@@ -32,10 +32,10 @@ sticky = true
 graalvmCompatible = true
 
 [[platform.java25.dependency]]
-path = "../native/build/libs/jaeger-extension-native-1.2.0.jar"
+path = "../native/build/libs/jaeger-extension-native-1.2.1.jar"
 groupId = "ballerina"
 artifactId = "jaeger-extension-native"
-version = "1.2.0"
+version = "1.2.1"
 
 [[platform.java25.dependency]]
 path = "./lib/opentelemetry-sdk-trace-1.65.0.jar"
