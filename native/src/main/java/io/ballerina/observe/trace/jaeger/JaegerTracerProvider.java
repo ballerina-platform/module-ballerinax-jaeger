@@ -21,8 +21,6 @@ import io.ballerina.observe.trace.jaeger.sampler.RateLimitingSampler;
 import io.ballerina.runtime.api.values.BDecimal;
 import io.ballerina.runtime.api.values.BString;
 import io.ballerina.runtime.observability.tracer.spi.TracerProvider;
-import io.grpc.ManagedChannel;
-import io.grpc.netty.shaded.io.grpc.netty.NettyChannelProvider;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
@@ -65,13 +63,12 @@ public class JaegerTracerProvider implements TracerProvider {
 
         String reporterEndpoint = agentHostname + ":" + agentPort;
 
-        ManagedChannel jaegerChannel = new NettyChannelProvider()
-                .builderForTarget(reporterEndpoint)
-                .usePlaintext()
-                .build();
-
+        // Set the endpoint on the exporter instead of passing a gRPC channel. A channel is honoured only by the
+        // upstream (grpc-java) sender; when another GrpcSenderProvider, such as the OkHttp one bundled by
+        // ballerina/otel, is also on the classpath and gets picked, the channel is ignored and spans go to the
+        // default localhost:4317. An endpoint is honoured by every sender.
         OtlpGrpcSpanExporter exporter = OtlpGrpcSpanExporter.builder()
-                .setChannel(jaegerChannel)
+                .setEndpoint("http://" + reporterEndpoint)
                 .build();
 
         SpanExporter jaegerExporter = new JaegerExporter(exporter, reporterEndpoint, traceLogConsole,
