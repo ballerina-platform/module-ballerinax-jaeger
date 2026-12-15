@@ -68,6 +68,8 @@ dependencies {
     testImplementation "org.testng:testng:${testngVersion}"
     testImplementation "org.mockito:mockito-core:${mockitoVersion}"
     testImplementation "io.opentelemetry:opentelemetry-sdk-testing:${openTelemetrySDKVersion}"
+    // Second GrpcSenderProvider on the test classpath, as ballerina/otel adds it to user executables
+    testImplementation "io.opentelemetry:opentelemetry-exporter-sender-okhttp:${openTelemetryExporterVersion}"
 }
 
 compileJava {

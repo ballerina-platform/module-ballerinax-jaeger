@@ -23,11 +23,19 @@ import io.ballerina.runtime.api.values.BDecimal;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.TimeUnit;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
@@ -107,6 +115,55 @@ public class JaegerTracerProviderTest {
     public void testSelectSamplerUnknownTypeDefaultsToConst() throws ReflectiveOperationException {
         Sampler sampler = invokeSelectSampler("unrecognized-type", BDecimal.valueOf(1));
         assertEquals(sampler.getDescription(), Sampler.alwaysOn().getDescription());
+    }
+
+    @DataProvider(name = "grpcSenderProviders")
+    public Object[][] grpcSenderProviders() {
+        return new Object[][]{
+                {"io.opentelemetry.exporter.sender.grpc.managedchannel.internal.UpstreamGrpcSenderProvider"},
+                {"io.opentelemetry.exporter.sender.okhttp.internal.OkHttpGrpcSenderProvider"}
+        };
+    }
+
+    /**
+     * Spans must go to the configured agentHostname:agentPort whichever GrpcSenderProvider is selected.
+     * See https://github.com/ballerina-platform/ballerina-library/issues/10093.
+     */
+    @Test(dataProvider = "grpcSenderProviders")
+    public void testSpansExportedToConfiguredEndpoint(String grpcSenderProvider) throws IOException {
+        String senderProviderProperty = "io.opentelemetry.sdk.common.export.GrpcSenderProvider";
+        String previous = System.getProperty(senderProviderProperty);
+        System.setProperty(senderProviderProperty, grpcSenderProvider);
+        // Bind to the same IPv4 address the exporter is given: getLoopbackAddress() can return ::1.
+        String receiverHost = "127.0.0.1";
+        try (ServerSocket receiver = new ServerSocket(0, 50, InetAddress.getByName(receiverHost))) {
+            receiver.setSoTimeout(10000);
+            JaegerTracerProvider.initializeConfigurations(
+                    StringUtils.fromString(receiverHost), receiver.getLocalPort(),
+                    StringUtils.fromString("const"), BDecimal.valueOf(1),
+                    1000, 10000, false, StringUtils.fromString(""), StringUtils.fromString("info"));
+            SdkTracerProvider sdkTracerProvider = JaegerTracerProvider.tracerProviderBuilder.build();
+            try {
+                sdkTracerProvider.get("jaeger").spanBuilder("endpoint-test-span").startSpan().end();
+                sdkTracerProvider.forceFlush();
+                try {
+                    // A connection on the configured port is enough: the exporter used the configured endpoint.
+                    Socket connection = receiver.accept();
+                    connection.close();
+                } catch (SocketTimeoutException e) {
+                    throw new AssertionError("No export reached the configured endpoint with " +
+                            grpcSenderProvider, e);
+                }
+            } finally {
+                sdkTracerProvider.shutdown().join(5, TimeUnit.SECONDS);
+            }
+        } finally {
+            if (previous == null) {
+                System.clearProperty(senderProviderProperty);
+            } else {
+                System.setProperty(senderProviderProperty, previous);
+            }
+        }
     }
 
     private Sampler invokeSelectSampler(String samplerType, BDecimal samplerParam) throws ReflectiveOperationException {
