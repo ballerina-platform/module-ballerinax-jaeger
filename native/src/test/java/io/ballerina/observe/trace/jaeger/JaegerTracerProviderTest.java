@@ -134,10 +134,12 @@ public class JaegerTracerProviderTest {
         String senderProviderProperty = "io.opentelemetry.sdk.common.export.GrpcSenderProvider";
         String previous = System.getProperty(senderProviderProperty);
         System.setProperty(senderProviderProperty, grpcSenderProvider);
-        try (ServerSocket receiver = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+        // Bind to the same IPv4 address the exporter is given: getLoopbackAddress() can return ::1.
+        String receiverHost = "127.0.0.1";
+        try (ServerSocket receiver = new ServerSocket(0, 50, InetAddress.getByName(receiverHost))) {
             receiver.setSoTimeout(10000);
             JaegerTracerProvider.initializeConfigurations(
-                    StringUtils.fromString("127.0.0.1"), receiver.getLocalPort(),
+                    StringUtils.fromString(receiverHost), receiver.getLocalPort(),
                     StringUtils.fromString("const"), BDecimal.valueOf(1),
                     1000, 10000, false, StringUtils.fromString(""), StringUtils.fromString("info"));
             SdkTracerProvider sdkTracerProvider = JaegerTracerProvider.tracerProviderBuilder.build();
